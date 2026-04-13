@@ -1,0 +1,1673 @@
+
+
+So let's look at logics
+and make sure that this is correct and we see
+that we have exactly the correct answer
+next up we want to continue with logits here
+that is an outcome of a matrix multiplication
+and a bias offset in this linear layer
+so
+I've printed out the shapes of all these intermediate tensors
+we see that logits is of course
+32 by 27 as we've just seen
+then the h here is 32 by 64
+So these are 64 dimensional hidden states
+And then this w matrix projects
+those 64 dimensional vectors into 27 dimensions
+And then there's a 27 dimensional offset
+which is a one dimensional vector now
+we should note that this plus here actually
+broadcasts because h multiplied by w2 will give us a 32 by 27
+And so then this plus b2 is a 27 dimensional vector here now
+in the rules of broadcasting
+what's going to happen with this bias vector is
+that this one dimensional vector of 27
+will get aligned with an padded dimension of one
+on the left and it will basically become a row vector
+And then
+it will get replicated vertically 32 times to make it 32 by 27
+And then there's an element-wise multiply now
+the question is
+how do we backpropagate from logits to the hidden states
+the weight matrix w2 and the bias b2 and you might
+think that we need to go to some matrix calculus
+And then
+we have to look up the derivative for a matrix multiplication
+but actually you don't have to do any of that
+and you can go back to first principles
+and derive this yourself
+on a piece of paper
+and specifically what I like to do
+and what I find works well
+for me is you find a specific small example that you
+then fully write out
+And then in process of analyzing
+how that individual small example works
+you will understand the broader pattern
+and you'll be able to generalize and write out
+the full general formula
+for how these derivatives flow in an expression like this
+So let's try that out So pardon the low budget production here
+but what I've done here
+is I'm writing it out on a piece of paper really
+what we are interested in
+is we have a multiply b plus c
+and that creates a d and we have the
+derivative of the loss with respect to d
+and we'd like to know what
+the derivative of the loss is with respect to a
+b and c now these here are little
+two dimensional examples of a matrix multiplication
+two by two times
+a two by two plus
+a two of actual of just two elements
+c1 and c2 gives me a two by two now
+notice here that I have a bias vector here called c
+and the bias vector is c1 and c2
+but as I described over here
+that bias vector will become a row vector in the broadcasting
+and will replicate vertically
+So that's what's happening here
+as well c1
+c2 is replicated vertically
+and we see how we have two rows of c1
+c2 as a result So now when I say write it out
+I just mean like this basically
+break up this matrix multiplication into the actual thing
+that that's going on under the hood
+So as a result of Matrix multiplication
+and how it works d11
+is the result of a dot product between the first row of a
+and the first column of b
+So a11 b11 plus a12 b21 plus c1
+And so on So forth for all the other elements of d
+and once you actually write it out
+it becomes obvious this is just a bunch of multiplies and adds
+and we know from micrograd how to differentiate multiplies
+and adds And so this is not scary anymore
+it's not just matrix multiplication it's just tedious
+unfortunately
+but this is completely tractable
+we have dl by d for all of these
+and we want dl by all these little other variables so
+how do we achieve that and how do we actually get the gradients
+okay So the low budget production continues here so
+let's for example
+derive the derivative of the loss with respect to a11
+we see here that a11 occurs twice in our simple expression
+right here right here
+and influences d11 and d12 So this is So what is dl by d a11
+well it's dl by d11 times the local derivative of d11
+which in this case is just b11 because
+that's what's multiplying a11 here
+So and likewise here
+the local derivative of d12 with respect to a11 is just b12
+And so b12 will in the chain rule therefore
+multiply dl by d12 And then
+because a11 is used both to produce d11 and d12
+we need to add up the contributions of
+both of those sort of chains
+that are running in parallel
+and that's why we get a plus just adding up those two those
+two contributions
+and that gives us dl by da11
+we can do the exact same analysis for the other one
+for all the other elements of a
+and when you simply write it out
+it's just super simple taking of gradients on you know
+expressions like this
+you find that this Matrix dl by
+da that we're after right
+if we just arrange all them all of them in the same shape
+as a takes So a is just to watch matrix So dl by da
+here will be also just the same shape
+tester with the derivatives now
+So d l by d
+a11 etc and we see that actually
+we can express what we've written out here as a matrix multiply
+And so
+it just So happens that dl by that
+all of these formulas that we've derived here
+by taking gradients
+can actually be expressed as a matrix multiplication
+and in particular
+we see
+that it is the matrix multiplication of these two matrices
+So it is the dl by d And then matrix multiplying b
+but b transpose actually
+So you see that b 2 1 and b 1
+2 have changed place whereas before we had
+of course b 1 1 b 1 2 b 2 1 b 2
+2 So you see that this other matrix
+b is transposed And so basically what we have long story short
+just by doing very simple reasoning here
+by breaking up the expression in the case of a
+very simple example is that dl by da is
+which is
+this is simply equal to dl by dd matrix multiplied with b
+transpose
+So that is what we have So far now
+we also want the derivatives with respect ToB and c now for b
+I'm not actually doing the full derivation
+because honestly
+it's it's not deep it's just annoying
+it's exhausting you can actually do this analysis yourself
+you'll also find that if you take this these expressions
+and you differentiate with respect ToB
+instead of a you will find that dl by db
+is also a matrix multiplication in this case
+you have to take the matrix a
+and transpose it and matrix multiply that with dl by dd
+and that's what gives you dl by db
+And then here for the offsets c1 and c2
+if you again just differentiate with respect to c1
+you will find an expression like this and c2
+an expression like this and basically
+you'll find that dl by dc is simply
+because they're just offsetting these expressions
+you just have to take the dl by dd matrix
+of the derivatives of d
+and you just have to sum across the columns
+and that gives you the reverse for c So long story short
+the backward pass of a matrix multiply is a matrix multiply
+and instead of
+just like we had d equals
+a times b plus c in a scalar case
+we sort of like arrive at something very very similar
+but now with a matrix multiplication
+instead of a scalar multiplication So the derivative of d
+with respect to a is dl by d
+d Matrix multiply be transposed and here
+it's a transposed multiply dl by d
+d but in both cases
+Matrix multiplication with the derivative and the
+other term in the multiplication and for c
+it is a sum now i'll tell you a secret
+I can never remember the formulas that we just arrived for back
+propagating information multiplication
+and I can back propagate through these expressions just fine
+and the reason
+this works is because the dimensions have to work out
+So let me give you an example
+say I want to create dh then what should dh be number one
+I have to know that the shape of dh must be the same
+as the shape of h
+and the shape of h is 32 by 64
+And then the other piece of information I know
+is
+that dh must be some kind of matrix multiplication of dlogits
+with w e2 and dlogits is 32 by 27
+and w2 is 64 by 27
+there is only a single way to make the shape work out
+in this case
+and it is indeed the correct result in particular here
+h needs to be 32 by 64
+the only way to achieve that
+is to take a dlogits and Matrix multiply it
+with you see how I have to take w2
+but I have to transpose it to make the dimensions work out
+So w2 transpose
+and it's the only way to make these to Matrix multiply
+those two pieces to make the shapes work out
+and that turns out to be the correct formula
+So if we come here
+we want dh which
+is da
+and we see that da is dl by dd matrix multiply b transpose
+So that's dlogits multiply and b is w2 So w2 transpose
+which is exactly what we have here
+So there's no need to remember these formulas similarly now
+if I want d w2 well
+I know that it must be a matrix multiplication of dlogits and h
+and maybe
+there's a few transpose like there's one transpose in there
+as well
+and I don't know which way it is So I have to come to w2
+and I see that its shape is 64 by 27
+and
+that has to come from some matrix multiplication of these two
+And so to get a 64 by 27 I need to take
+h I need to transpose it And then I need to Matrix multiply it
+So that will become 64 by 32
+And then I need to Matrix multiply with the 32 by 27
+and that's going to give me a 64 by 27
+So I need to Matrix multiply this with the lodges that shape
+just like that
+that's the only way to make the dimensions work out
+and just use Matrix multiplication and if we come here
+we see that that's exactly what's here
+So a transpose a for us is h multiplied with the logics
+So that's w2 And then db2 is just the vertical sum
+and actually in the same way
+there's only one way to make the shapes work
+out I don't have to remember that it's a vertical sum
+along the zero axis
+because that's the only way that this makes sense
+because b2 shape is 27
+So in order to get a dlogits here is 30 by 27
+So knowing that it's just some over dlogits in some direction
+that direction must be zero
+because I need to eliminate this dimension
+So it's this So this is
+So that's kind of like the hacky way
+let me copy paste and delete that
+and let me swing over here
+and this is our backward password the linear layer hopefully
+So now let's uncomment these three
+and we're checking that we got all the three derivatives
+correct and run
+and we see that h w2 and b2 are all exactly correct
+So we back propagated through a linear layer
+woohoo now next up
+we have derivative for dh already
+and we need to back propagate through 10h into h react
+So we want to derive dh react and here
+we have to backpropagate through a 10h
+and we've already done this in micrograd
+and we remember that 10h is a very simple backward formula
+now unfortunately
+if I just put in d by d x of 10h of x into Bertrand alpha
+it lets us down
+it tells us that it's a hyperbolic sequence function
+squared of x it's not exactly helpful
+but luckily Google image search does not let us down
+and it gives us the simpler formula
+in particular
+if you have that a is equal to 10h of z
+then da by dz back propagating through 10h
+is just one minus a square
+and take note that one minus a square
+a here is the output of the 10h
+not the input to the 10h z so
+the da by dz is here
+formulated in terms of the output of that 10h and here also
+in Google image search
+we have the full derivation if you want to actually
+take the actual definition of 10h
+and work through the math to figure out 1 minus 10 squared of z
+So one minus a square is the local derivative in our case
+that is one minus the output of 10h square
+which here is h So it's h square
+and that is the local derivative
+And then times the chain rule dh
+So that is going to be our candidate implementation so
+if we come here And then uncomment this
+let's hope for the best and we have the right answer okay
+next up
+we have dh react and we want to backpropagate into the gain
+the b and raw
+and the b and bias So here this is the bastrom parameters
+b and gain and bias inside the bastrom that take the b and raw
+that is exact unit caution
+and they scale it and shift it
+and these are the parameters of the bashorn now here
+we have a multiplication but it's worth noting that
+this multiply is very very different from this
+Matrix multiply here
+Matrix multiply are dot products between rows
+and columns of these matrices
+involved this
+is an element-wise multiply
+So things are quite a bit simpler now
+we do have to be careful with some of the broadcasting
+happening in this line of code
+though So you see how b and gain and b and bias are 1 by 64
+but h preact and b and raw are 32 by 64
+So we have to be careful with that
+and make sure that all the shapes work out fine
+and that the broadcasting is correctly back
+propagated So in particular let's start with db and gain
+So db and gain should be and here
+this is again element-wise multiply
+and whenever we have a times b equals c
+we saw that the local derivative here is just if this is
+a the local derivative is just the b
+the other one
+So the local derivative is just b in raw
+And then times chain rule
+So dh react So this is the candidate gradient now again
+we have to be careful because b and gain is of size 1 by 64
+but this here would be 32 by 64
+And so the correct thing to do in this case of course
+is that b and gain here is a rule vector of 64 numbers
+it gets replicated vertically in this operation
+And so therefore
+the correct thing to
+do is to sum because it's being replicated and therefore
+all the gradients in each of the rows
+that are now flowing backwards
+need to sum up to that same tensor
+db and gain
+So we have to sum across all the 0 all the examples basically
+which is the direction in
+which this gets replicated
+and now we have to be also careful because we b
+n gain is of shape 1 by 64
+So in fact I need to keep them as true otherwise
+I would just get 64 now
+I don't actually really remember why the b and gain
+and the b and bias
+I made them be 1 by 64
+but the biases b1 and b2
+I just made them be one dimensional vectors
+they're not two dimensional tensors
+So I can't recall
+exactly why I left the gain and the bias as two dimensional
+but it doesn't really matter as long as you are consistent
+and you're keeping it the same
+So in this case
+we want to keep the dimension So that the tensor shapes work
+next up we have b and raw
+So db and raw will be b and gain
+multiplying dh react that's our chain rule now what about the
+dimensions of this we have to be careful right
+So dh preact is 32 by 64
+b and gain is 1 by 64
+So it will just get replicated
+and to create this multiplication
+which is the correct thing because in
+a forward pass
+it also gets replicated in just the same way So in fact
+we don't need the brackets here
+we're done and the shapes are already correct and finally
+for the bias very similar
+this bias here is very very similar to the bias
+we saw in the linear layer
+and we see that the gradients from h preact
+will simply flow into the biases and add up
+because these are just these are just offsets
+And so basically
+we want this to be dh reactive
+but it needs to sum along the right dimension
+and in this case similar to the gain
+we need to sum across the zeroth dimension
+the examples because of the way that the bias gets replicated
+vertically
+and we also want to have keep them as true
+And so this will basically take this and sum it up
+and give us a 1 by 64
+So this is the candidate implementation
+it makes all the shapes work let me bring it up down here
+And then let me uncomment
+these three lines to check that
+we are getting the correct result
+for all the three tensors
+and indeed
+we see that all of that got back propagated correctly
+So now we get to the bash norm layer
+we see how here
+bn gain and bn bias are the parameters
+So the back propagation ends
+but bn raw now is the output of the standardization So here
+what I'm doing
+of course is
+I'm breaking up the bash norm into manageable pieces
+So we can backpropagate through each line individually
+but basically what's happening is b
+n mean I is the sum So this is the b
+and mean i
+I apologize for the variable naming b and diff is x minus mu b
+and diff 2 is x minus m squared here
+inside the variance b and var is the variance So Sigma square
+this is b and var
+and it's basically the sum of squares
+So this is the x minus mu squared
+And then the sum now
+you'll notice one departure here here
+it is normalized as one over m
+which is number of examples here
+I am normalizing as one over n minus
+one instead of n
+and this is deliberate
+and i'll come back to that in a bit when we are at this line
+it is something called the bezels correction but this is how
+I want it in our case b n v r then becomes basically b
+n v r plus Epsilon Epsilon is one negative five
+And then it's one over square root
+is the same as raising to the power of negative point five right
+because point five is square root
+And then negative makes it one over square root So b in var
+n is a one over this denominator here
+And then we can see that b in raw
+which is the x hat here is equal to the b in
+div the numerator multiplied by the b in var n and this line
+here that creates pre h
+pre act was the last piece
+we've already back propagated through it
+So now what we want to do
+is we are here and we have b and raw
+and we have to first back
+propagate into b and diff and b and var m
+So now we're here and we have db in raw
+and we need to backpropagate through this line now
+I've written out the shapes here
+and indeed b in var n
+is a shape 1 by 64
+So there is a broadcasting happening here
+that we have to be careful with
+but it is just an element-wise simple multiplication by now
+we should be pretty comfortable with that to get db and diff
+we know
+that this is just b and varif multiplied with db and raw
+and conversely to get dbm var
+we need to take the end of and multiply that by dbm raw
+So this is the count date but of course
+we need to make sure that broadcasting is obeyed so
+in particular b and var m
+multiplying with dbn
+raw will be okay and give us 32 by 64 as we expect
+but dbn var m would be taking a 32 by 64
+multiplying it by 32 by 64 So this is a 32 by 64 but of course
+db this b and var int is only one by 64 so
+the second line here needs a sum across the examples
+and because there's this dimension here
+we need to make sure that keep them is true
+So this is the candidate let's erase this
+and let's swing down here and implement it
+And then let's comment out db and var and db and diff now
+we'll actually notice that dp
+and diff by the way is going to be incorrect
+So when I run this
+b b and var is correct b and diff is not correct
+and this is actually expected
+because we're not done with b and diff So in particular
+when we slide here
+we see here that b and raw is a function of b and diff
+but actually b and var is a function of b and r
+which is a function of b and d f 2
+which is a function of b and d f So it comes here So b d and d f
+these variable names are crazy I'm sorry
+it branches out into two branches
+and we've only done one branch of it
+we have to continue our back propagation
+and eventually come back ToB and d
+And then we'll be able to do a plus
+equals and get the actual current gradient for now
+it is good to verify that cmp also works
+it doesn't just lie to us
+and tell us that everything is always correct
+it can in fact detect when your gradient is not correct so
+it's that's good to see as well okay
+So now we have the derivative here
+and we're trying to backpropagate through this line
+and because we're raising to a power of negative
+5 I brought up the power rule
+and we see that basically
+we have that the bm bar will now be
+we bring down the exponent So negative 5 times
+x which is this
+and now raise to the power of negative point five minus one
+which is negative one point five now
+we would have to also apply a small chain rule here in our head
+because we need to take further derivative of b and r
+with respect to this expression here inside the bracket
+but because this is an element-wise operation
+and everything is fairly simple that's just one
+And so
+there's nothing to do there So this is the local derivative
+And then times the global derivative to create the chain rule
+this is just times the bnvar
+So this is our candidate let me bring this down
+and uncomment the check
+and we see that we have the correct result now
+before we backpropagate through the next line
+I want to briefly talk about the note here
+where I'm using the bestless correction dividing by n minus
+1 instead of dividing by n when I normalize here
+the sum of squares now
+you'll notice that this is a departure from the paper
+which uses one over n instead not one over n minus one there
+m is our n
+And so it
+turns out that
+there are two ways of estimating variance of an array
+one is the biased estimate
+which is one over n and the other one is the unbiased estimate
+which is one over n minus one now confusingly in the paper
+this is not very clearly described
+and also it's a detail that kind of matters
+I think they are using the biased version training time
+but later when they are talking about the inference
+they are mentioning that when they do the inference
+they are using the unbiased estimate
+which is the n minus 1 version in basically for inference
+and to calibrate the running mean
+and the running variance basically
+And so they
+they actually introduced a train test mismatch where in training
+they use the biased version and in the and test time
+they use the unbiased version
+I find this extremely confusing
+you can read more about the bethel's correction
+and why dividing by n minus one
+gives you a better estimate of the variance in the case
+where you have population sizes
+or samples from a population that are very small
+and that is indeed the case for us
+because we are dealing with many batches
+and these many batches are a small
+sample of a larger population
+which is the entire training set
+And so it just turns out that if you just estimate
+it using one over n that actually almost
+always underestimates the variance
+and it is a biased estimator
+and it is advised that you use the unbiased version
+and divide by n minus 1
+and you can go through this article here
+that I liked that actually describes the full reasoning
+and i'll link it in the video description now
+when you calculate torsion variance
+you'll notice that they take the unbiased flag whether
+or not you want to divide by n or n minus 1 confusingly
+they do not mention what the default is for unbiased
+but I believe unbiased by default is true
+not sure why the docs here
+don't cite that now in the batch norm 1d
+the documentation again
+is kind of wrong and confusing it
+says
+that the sanitization is calculated via the biased estimator
+but this is actually not exactly right
+and people have pointed out that it is not right
+in a number of issues
+since then because actually the rabbit hole is deeper
+and they follow the paper
+exactly and they use the biased version for training
+but when they're estimating the running standard deviation
+we are using the unbiased version So again
+there's the train test mismatch So long story short
+I'm not a fan of train test discrepancies
+I basically kind of
+consider the fact that
+we use the bias version the training time
+and the unbiased test time
+I basically consider this to be a bug
+and I don't think that there's a good reason for that
+it's not really
+they don't really go into the detail of the reasoning
+behind it in this paper
+So that's why
+I basically prefer to use the bestless correction in my own work
+unfortunately
+bashron does not take a keyword argument that tells you whether
+or not you want to use the unbias version
+or the bias version in both train and test
+And so therefore
+anyone using batch normalization basically in my view
+has a bit of a bug in the code
+and this turns out to be much less of a problem
+if your batch mini
+batch sizes are a bit larger
+but still I just find it kind of a unpalatable
+So maybe someone can explain why this is okay but for now
+I prefer to use the unbias version
+consistently both during training and at test time
+and that's why
+I'm using one over n minus one here okay
+So let's now actually backpropagate through this line
+So the first thing that I always like to do is
+I like to scrutinize the shapes first
+So in particular here
+looking at the shapes of what's involved
+I see that b and var shape is 1 by 64
+So it's a row vector and b and if 2 dot shape is 32 by 64
+So clearly here
+we're doing a sum over the 0th axis to squash
+the first dimension of of the shapes here
+using a sum So that right away actually
+hints to me that
+there will be some kind of a replication
+or broadcasting in the backward pass
+and maybe you're noticing the pattern here
+but basically anytime
+you have a sum in the forward pass
+that turns into a replication
+or broadcasting in the backward pass
+along the same dimension and conversely
+when we have a replication
+or a broadcasting in the forward pass
+that indicates a variable reuse
+And so in the backward pass
+that turns into a sum over the exact same dimension
+And so hopefully
+you're noticing that duality that those two are kind of
+like the opposites of each other
+in the forward and the backward pass now
+once we understand the shapes
+the next thing I like to do
+always is I like to look at a toy example
+in my head to sort of
+just like understand roughly how the variable dependencies go
+in the mathematical formula So here
+we have a two dimensional array b and f 2
+which we are scaling by a constant
+And then we are summing vertically over the columns
+So if we have a 2 by 2 matrix a
+And then we sum over the columns and scale
+we would get a row vector b1
+b2 and a b1 depends on a in this way whereas just sum
+they're scaled of a and b2 in this way
+where it's the second column summed and scaled
+And so looking at this
+basically what we want to do now
+is we have the
+derivatives on b1 and b2
+and we want to back propagate them into a's
+And so it's clear that just differentiating in your head
+the local derivative here is one over n minus one times one
+uh for each one of these
+a's and um basically the derivative of b
+one has to flow through the columns of a
+scaled by one over n minus one
+and that's roughly what's happening here
+So intuitively the derivative flow tells us that db in diff two
+will be the local derivative of this operation
+and there are many ways to do this by the way
+but I like to do something like this torch dot ones like of b
+n d
+f 2 So i'll create a large array to dimensional of ones
+And then I will scale it So 1
+0 divide by n minus 1
+So this is a array of one over n minus one
+and that's sort of like the local derivative
+and now for the chain rule
+I will simply just multiply it by d b
+n r
+and notice here what's going to happen this is 32 by 64
+and this is just 1 by 64
+So I'm letting the broadcasting do the replication
+because internally in PyTorch
+basically dbn bar
+which is 1 by 64
+row vector will in this multiplication get copied vertically
+until the two are of the same shape
+And then there will be an element-wise multiply And so that
+So that the broadcasting is basically doing the replication
+and I will end up with the derivatives of the bn diff here
+So this is the candidate solution let's bring it down here
+let's uncomment this line where we check it
+and let's hope for the best and indeed
+we see that this is the correct formula next up
+let's differentiate here into b and d So here
+we have that b and d is element-wise squared to create b and d 2
+So this is a relatively simple derivative
+because it's a simple element-wise operation
+So it's kind of like the scalar case
+and we have that db and diff should be if this is x squared
+then derivative of this is 2x right
+So it's simply 2 times b and diff that's the local derivative
+And then times chain rule and the shape of these is the same
+they are of the same shape So times this
+So that's the backward pass for this variable
+let me bring it down here and now
+we have to be careful because we already calculated dbm diff
+right So this is just the end of the other
+you know other branch coming back ToB
+and because b and d will already backpropagate
+it to way over here from b and raw
+So we now completed the second branch And so
+that's why I have to do plus equals and if you recall
+we had an incorrect derivative for bnd
+before
+and I'm hoping that once we append this last missing piece
+we have the exact correctness
+So let's run and b and diff now actually
+shows the exact correct derivative So that's comforting okay
+So let's now back propagate through this line here
+the first thing we do of course
+is we check the shapes and I wrote them out here and basically
+the shape of this is 32 by 64 hpbn is the same shape
+but b in mI is a row vector 1 by 64
+So this minus here will actually do broadcasting
+And so we have to be careful with that
+and as a hint to us again
+because of the duality
+a broadcasting in the forward pass means a variable reuse
+and therefore
+there will be a sum in the backward pass
+So let's write out the backward pass here now
+back propagate to the h prebn because these are the same shape
+then the local derivative for each one of the elements here
+is just one for the corresponding element in here
+So basically what this means is
+that the gradient just simply copies
+it's just a variable assignment
+it's equality
+So I'm just going to clone
+this tensor just for safety to create an exact
+copy of db and diff
+And then here to backpropagate into this one
+what I'm inclined to do here is
+the bn mean
+I will basically be what is the local derivative well
+it's negative torched out ones like
+of the shape of bndf right
+And then times the
+derivative here db indiff
+and this here is the back propagation for the replicated b
+and mean I So I still have to back propagate
+through the replication in the broadcasting
+and I do that by doing a sum
+So I'm going to take this whole thing
+and I'm going to do a sum over the zero dimension
+which was the replication
+So if you scrutinize this by the way
+you'll notice that this is the same shape as that
+And so what I'm doing
+what I'm doing here
+doesn't actually
+make that much sense
+because it's just a array of ones multiplying d p
+n d
+f So in fact I can just do this
+and that is equivalent So this is the candidate backward pass
+let me copy it here
+And then let me comment out this one and this one
+enter and it's wrong
+damn
+actually sorry this is supposed to be wrong
+and it's supposed to be wrong
+because we are back propagating from a
+bn diff into h prebn and but we're not done because b and m
+I depends on h
+p b
+n and there
+will be a second portion of that
+derivative coming from this second branch
+So we're not done yet
+and we expect it to be incorrect So there you go
+So let's now back propagate from b and m I into h p
+b n And so here
+again we have to be careful
+because there's a broadcasting along
+or there's a sum along the zero dimension
+So this will turn into broadcasting in the backward pass now
+and I'm going to go a little bit faster on this line
+because it is very similar to the line that we had before
+and multipleized in the past
+in fact So d
+h pre bn
+will be
+the gradient will be scaled by one over n
+And then basically this gradient here
+on dbn mean I is going to be scaled by 1 over n
+And then it's going to flow
+across all the columns and deposit itself into dh prebn
+So what we want is this thing
+scaled by 1 over n only put the content up front here
+So scale down the gradient
+and now we need to replicate it across all the
+across all the rows here
+So we I like to do that by torch dot once like of basically
+h
+p b
+n
+and I will let broadcasting do the work of replication so
+like that So this is the hppn and hopefully
+we can plus equals that
+So this here is broadcasting
+And then this is the scaling So this should be correct okay
+So that completes the back propagation of the bastrom layer
+and we are now here
+let's back propagate through the linear layer one here now
+because everything is getting a little vertically crazy
+I copy pasted the line here
+and let's just back propagate through this one line So first
+of course we inspect the shapes
+and we see that this is 32 by 64 mcat is 32 by 30
+w one is 330 by 64
+and b one is just 64
+So as I mentioned backpropagating through
+linear layers is fairly easy
+just by matching the shapes
+So let's do that we have that dmcat should be um
+some matrix multiplication of dh prebn
+with uh doubling one and one transpose thrown in there
+So to make uh emcat be thirty two by thirty
+I need to take uh dh prebn
+thirty two by sixty four and multiply it by w one dot transpose
+to get the dolly one I need to end up with 30 by 64
+So to get that I need to take mcat transpose
+and multiply that by
+d h pre b
+and finally to get d b one
+this is a addition
+and we saw that basically
+I need to just sum the elements in d h prebn
+along some dimension
+and to make the dimensions work out
+I need to sum along the zero axis
+here to eliminate this dimension
+and we do not keep dims
+So that
+we want to just get a single one dimensional vector of 64
+So these are the claimed derivatives
+let me put that here
+and let me uncomment three lines
+and cross our fingers everything is great okay
+So we now continue almost there we
+have the derivative of mcat
+and we want to derivative we want to backpropagate into m
+So I again copied this line over here
+So this is the forward pass
+And then this is the shapes
+So remember that the shape here was 32 by 30
+and the original shape of m was 32 by 3 by 10
+So this layer in the forward pass
+as you recall
+did the concatenation of these three 10 dimensional character
+vectors And so now
+we just want to undo that So this is actually
+relatively straightforward operation
+because the backward pass of the what is a view
+view is just a representation of the array
+it's just a logical form of how you interpret the array
+So let's just reinterpret it to be what it was before
+So now the words the m is not 32 by 30 it is basically dmcat
+but if you view it as the original shape
+So just m dot shape you can you can pass in tuples into view
+And so this should just be okay
+we just represent that view
+And then we uncomment this line here and hopefully yeah
+So the derivative of m is correct
+So in this case
+we just had to represent the shape of those derivatives
+into the original view
+So now we are at the final line and the only thing
+that's left to backpropagate through
+is this indexing operation here
+m is c at xb So as I did
+before I copy pasted this line here
+and let's look at the shapes of everything
+that's involved and remind ourselves how this worked
+So m shape was 32 by 3 by 10
+So it's 32 examples
+And then we have three characters
+each one of them has a 10 dimensional embedding
+and this was achieved by taking the lookup table c
+which have 27 possible characters each of them 10 dimensional
+and we looked up
+at the rows that were specified inside this tester xb
+So xb is 32 by 3
+and it's basically giving us for each example
+the identity or the index of
+which character is part of that example
+And so here
+I'm showing the first five rows of three of this tensor xb
+And so we can see that for example here
+it was the first example in this batch
+is that the first character in the first character
+and the fourth character comes into the neural net
+And then we want to predict the next character in a sequence
+after the character is 1 1 4
+So basically what's happening here
+is there are integers inside xb
+and each one of these integers is specifying
+which row of c
+we want to pluck out right
+And then we arrange those rows
+that we've plucked out into 32 by 3 by 10 tensor
+and we just package them in
+we just package them into this tensor
+and now what's happening
+is that we have d m
+So for every one of these
+basically plucked out rows we have their gradients now
+but they're arranged inside this 32 by 3 by 10 tensor
+So all we have to do now
+is we just need to route this gradient backwards
+through this assignment
+So we need to find
+which row of c
+did every one of these 10 dimensional embeddings come from
+And then we need to deposit them into dc
+So we just need to undo the indexing and of course
+if any of these rows of c was used multiple times
+which almost certainly is the case like the row
+one and one was used multiple times
+then we have to remember that the gradients that arrive
+there have to add so
+for each occurrence
+we have to have an addition
+So let's now write this out
+and I don't actually know of
+like a much better way to do this than a for loop
+unfortunately in python
+so
+maybe someone can come up with a vectorized efficient operation
+but for now let's just use for loops
+So let me create a torch zeros like see to initialize just a 27
+by 10 tensor of all zeros And then honestly for k in range x b
+dot shape at zero
+maybe someone has a better way to do this but for j in range xb
+dot shape at 1 
+
+This is going to iterate over all the all the elements of xb, all these integers
+
+ and
+then let's get the index at this position
+So the index is basically xb at kj
+So that an example of that like is 11 or 14
+And so on and now 
+
+
+
+
+
+
+
+
+So dc
+rather at ix is this
+but plus equals because there could be multiple occurrences
+like the same row could have been used many many times
+And so all of those derivatives will just go backwards
+through the indexing
+and they will add So this is my candidate solution
+let's copy it here
+let's uncomment this and cross our fingers
+yay
+So that's it we've back
+propagated through this entire beast So there
+we go totally makes sense So now we come to exercise two
+it basically turns out that in this first exercise
+we were doing way too much work we were back
+propagating way too much
+and it was all good practice And so on
+but it's not what you would do in practice
+and the reason for that is
+for example here
+I separated out this loss calculation over
+multiple lines
+and I broke it up
+all to like its smallest atomic pieces and we back
+propagated through all of those individually
+but it turns out that
+if you just look at the mathematical expression for the loss
+then actually
+you can do the differentiation on pen and paper
+and a lot of terms cancel and simplify
+and a mathematical expression
+you end up with
+can be significantly shorter and easier to implement than back
+propagating through
+all the little pieces of everything
+you've done So before we had
+this complicated forward pass going from logits to the loss
+but in PyTorch
+everything can just be glued together into a single
+call at that cross entropy
+you just pass in logits and the labels
+and you get the exact same loss as I verify here
+So our previous loss
+and the fast loss coming from the chunk of operations
+as a single mathematical expression is the same
+but it's much much faster in a forward pass
+it's also much much faster in backward pass
+and the reason for that is
+if you just look at the mathematical form of this
+and differentiate again
+you will end up with a very small and short expression
+So that's what we want to do here
+we want to in a single operation or in a single go
+or like very quickly go
+directly into dlojits
+and we need to implement d logics as a function of logics
+and Ybs
+but it will be significantly shorter than whatever
+we did here where to get to d logics
+we had to go all the way here
+So all of this work can be skipped in a much much simpler
+mathematical expression that you can implement here
+So you can give it a shot yourself
+basically
+look at what exactly is the mathematical expression of loss
+and differentiate with respect to the logjets
+So let me show you a hint you can
+of course try it fully yourself
+but if not
+I can give you some hint of how to get started mathematically
+So basically what's happening here is we have logits
+then there's the Softmax that takes the logits
+and gives you probabilities
+then we are using the identity of the correct next character
+to pluck out a row of probabilities
+take the negative log of it to get our negative log probability
+And then we average up all the log probabilities
+or negative log probabilities to get our loss
+So basically what we have is for a single individual example
+rather we have that loss is equal to negative log probability
+where p here
+is kind of like thought of as a vector of all the probabilities
+So at the y position
+where y is the label and we have that p here
+of course is the Softmax
+So the I component of p of this probability vector
+is just the Softmax function
+So raising all the logits uh
+basically to the power of e and normalizing
+So everything sums to one now if you write out p of y here
+you can just write out the Softmax
+And then basically what we're interested in
+is we're interested in the derivative of the loss
+with respect to the iith logit
+And so basically it's a d by d lI of this expression here
+where we have l indexed with the specific label y
+and on the bottom
+we have a sum over j of e to the lj
+and the negative block of all that
+So potentially give it a shot
+pen and paper and see
+if you can actually derive the expression for d loss by dli
+And then we're going to implement it here okay
+So I'm going to give away the result here
+So this is some of the math
+I did to derive the gradients analytically
+And so we see here
+that I'm just applying the rules of calculus
+from your first or second year of bachelor's degree
+if you took it
+and we see that the expressions actually simplify
+quite a bit you have to separate out the analysis in the case
+where the ioth index that you're interested in inside logits
+is either equal to the label or it's not equal to the label
+And then the expressions simplify
+and cancel in a slightly different way
+and what we end up with is something very very simple
+we either end up with basically p at i
+where p is again this vector of probabilities after Softmax
+or p at I minus 1
+or we just simply subtract to 1 but in any case
+we just need to calculate the Softmax p
+And then in the correct dimension
+we need to subtract 1
+and that's the gradient the form that it takes analytically so
+let's implement this basically
+and we have to keep in mind
+that this is only done for a single example
+but here we are working with batches of examples
+So we have to be careful of that
+And then the loss for a batch is
+the average loss over all the examples
+So in other words is
+the example for all the individual examples is
+the loss for each individual example summed up
+And then divided by n
+and we have to backpropagate through that
+as well and be careful with it
+So dlogits is going to be f Softmax
+PyTorch has a Softmax function that you can call
+and we want to apply the Softmax on the logits
+and we want to go in the dimension that is one So basically
+we want to do the Softmax along the rows of these logits
+then at the correct positions
+we need to subtract a one
+So dlogits at iterating over all the rows
+and indexing into the columns
+provided by the correct labels inside Yb
+we need to subtract one
+And then finally
+it's the average loss that is the loss
+and in the average
+there's a one over n of all the losses added up
+And so we need to also backpropagate through that division
+So the gradient has to be scaled down by n as well
+because of the mean
+but this otherwise should be the result
+So now if we verify this
+we see that we don't get an exact match but at the same time
+the maximum difference from logics from PyTorch and rd logics
+here is on the order of 5e negative 9
+So it's a tiny tiny number
+So because of floating point wantiness
+we don't get the exact bit wise result
+but we basically get the correct answer approximately now
+i'd like to pause here briefly before
+we move on to the next exercise
+because
+i'd like us to get an intuitive sense of what dlogits is
+because it has a beautiful and very simple explanation honestly
+So here I'm taking dlogits and I'm visualizing it
+and we can see
+that we have a batch of 32 examples of 27 characters
+and what is dlogits intuitively right
+dlogits is the probabilities that the probabilities matrix
+in the forward pass
+but then here
+these black squares are the positions of the correct indices
+where we subtracted a 1
+And so what is this doing
+right these are the duretivists on delogens And so
+let's look at just the first row here
+So that's what I'm doing here
+I'm calculating the probabilities of these logits
+And then I'm taking just a first row
+and this is the probability row
+And then the logits of the first row and multiplying by n
+just for us So that we don't have the scaling by n in here
+and everything is more interpretable
+we see that it's exactly equal to the probability of course
+but then the position of the correct index has a minus equals 1
+So minus 1 on that position
+And so notice that if you take dlogits at 0 and you sum it
+it actually sums to zero
+And so you should think of these gradients here at each cell
+as like a force
+we are going to be basically
+pulling down on the probabilities of the incorrect characters
+and we're going to
+be pulling up on the probability at the correct index
+and that's what's basically happening in each row
+and the amount of push and pull is exactly equalized
+because the sum is zero
+So the amount to which we pull down on the probabilities
+And then
+the amount that we push up on the probability of the correct
+character is equal
+So sort of the repulsion and the attraction are equal
+and think of the neural net now
+as a like a massive pulley system
+or something like that we're up here on top of the logjets
+and we're pulling up
+we're pulling down the properties of incorrect
+and pulling up the property of the correct and in this
+complicated pulley system because everything is mathematically
+just determined
+just think of it as sort of like this tension
+translating to this complicated pulley mechanism
+And then eventually
+we get a tug on the weights and the biases
+and basically in each update
+we just kind of like tug
+in the direction that we like for each of these elements
+and the parameters are slowly given in to the tug
+and that's what training a neural net kind of like
+looks like on a high level And so
+I think the the forces of push and pull
+in these gradients are actually
+very intuitive here
+we're pushing and pulling on the correct answer
+and the incorrect answers
+and the amount of force that we're applying
+is actually
+proportional to the probabilities that came out in the forward
+pass And so
+for example if our probabilities came out
+exactly correct
+So they would have had zero
+everywhere except for one at the correct position
+then the low jets would be all a row of zeros for that example
+there would be no push and pull So the amount to
+which your prediction is incorrect
+is exactly the amount by
+which you're going to get a pull or a push in that dimension
+So if you have for example
+a very confidently mispredicted element here
+then what's going to happen is
+that element is going to be pulled down
+very heavily and the correct answer is going to be pulled up to
+the same amount
+and the other characters are not going to be influenced
+too much So the amount to
+which you mispredict is
+then proportional to the strength of the pull
+and that's happening
+independently in all the dimensions of this of this tensor
+and it's sort of very intuitive and very easy to think through
+and that's basically the magic of the cross entropy loss
+and what is doing dynamically
+in the backward pass of the neural net
+So now we get to exercise number three
+which is a very fun exercise depending on your definition of fun
+and we are going to do for back stabilization exactly
+what we did for cross entropy loss in exercise number two
+that is we are going to consider it
+as a glued single mathematical expression
+and back propagate through it
+in a very efficient manner
+because we are going to derive a much simpler formula
+for the backward pass of bashromylization
+and we're going to do that using pen and paper So previously
+we've broken up bastromization
+into all of the little intermediate pieces
+and all the atomic operations inside it
+And then we back propagated through it one by one now
+we just have a single sort of forward pass of a bathroom
+and it's all glued together
+and we see that we get the exact same result
+as before now for the bash backward pass
+we'd like to also implement
+a single formula basically for back propagating through this
+entire operation that is the bash consolidation
+So in the forward pass previously
+we took h prebn
+the hidden states of the pre bash consolidation
+and created h preact
+which is the hidden states
+just before the activation in the bachelorization paper
+h prebn is x and h preact is y
+So in the backward pass what we'd like to do now
+is we have dh preact and we'd like to produce dh prebi
+and we'd like to do that in a very efficient manner
+So that's the name of the game calculate the h prebn
+given the h preact and for the purposes of this exercise
+we're going to ignore
+gamma and beta
+and their derivatives because they take on a very simple form
+in a very similar way to what we did up above
+So let's calculate this
+given that right here
+So to help you a little bit like I did
+before I started off the implementation here on pen
+and paper and I took two sheets of paper
+to derive the mathematical formulas for the backward pass
+and basically to set up the problem
+just write out the mu Sigma square variance xi
+hat and yI exactly as in the paper
+except for the bezel correction And then in a backward pass
+we have the derivative of the loss with
+respect to all the elements of y
+and remember that y is a vector there's
+there's multiple numbers here
+So we have all the derivatives with respect to all the y's
+And then there's a gamma and a beta
+and this is kind of like the computer graph the gamma
+and the beta there's the x hat
+And then the mu and the Sigma squared and the x
+So we have d l by d y I and we want d l by d xI for all
+the is in these vectors
+So this is the computer graph
+and you have to be careful
+because I'm trying to note here that these are vectors
+there's many nodes here inside x
+x hat and y but mu and Sigma sorry
+Sigma square are just individual scalars single numbers
+So you have to be careful with
+that you have to imagine there's multiple nodes here
+or you're going to get your math wrong So as an example
+I would suggest that you go in the following order one
+two three four in terms of the back propagation
+So back propagate into x hat
+then into Sigma square
+then into mu And then into x
+just like an topological sort in micrograd
+we would go from right to left
+you're doing the exact same thing except
+you're doing it with symbols
+and on a piece of paper
+So for number one
+I'm not giving away too much if you want dl of the xI hat
+then we just take dl by d yi
+and multiply it by gamma because of this expression here
+where any individual yI is just
+gamma times xI hat plus beta So didn't help you too much there
+but this gives you basically the derivatives for all the x hats
+And so now
+try to go through this computational graph and derive
+what is dl by d Sigma square
+And then what is dl by d mu
+And then what is dl by d x eventually
+So give it a go
+and I'm going to be revealing the answer one piece at a time
+okay So to get dl by d Sigma square we have to remember again
+like I mentioned that there are many axis x hats here
+and remember that
+Sigma square is just a single individual number here
+So when we look at the expression for d l by d Sigma square
+we have
+that we have to actually consider all the possible paths that
+we basically have that there's many x hats
+and they all feed off from they all depend on Sigma square
+So Sigma square has a large fan out
+there's lots of arrows
+coming out from Sigma square into all the x hats
+And then there's a back
+propagated signal from each x hat into Sigma square
+and that's why we actually need to sum over all those
+i's from I equal to 1 to m of the dl by d xI hat
+which is the global gradient times
+the xI hat by the Sigma square
+which is the local gradient of this operation here
+And then mathematically
+I'm just working it out here and I'm simplifying
+and you get a certain expression for dl by d Sigma square
+and we're going to be using this expression
+when we back propagate into mu
+And then eventually into x
+So now let's continue our back propagation into mu
+So what is dl by d mu now
+again be careful that mew influences
+x hat and x hat is actually lots of values So for example
+if our minI batch size is 32
+as it is in our example
+that we were working on then
+this is 32 numbers and 32 arrows going back to mew
+And then mu going to Sigma square is just a single arrow
+because Sigma square is a scalar So in total
+there are 33 arrows emanating from mu
+And then all of them have gradients coming into mu
+and they all need to be summed up And so
+that's why when we look at the expression for dl by dmu
+I am summing up over all the gradients of dl by dxI hat times
+the xI hat by dmu
+So that's the that's this arrow and that's 32 arrows here
+And then plus the one arrow from here
+which is the l by d Sigma square times
+the Sigma square by dmu So now
+we have to work out that expression
+and let me just reveal the rest of it simplifying
+here is not complicated the first term
+and you just get an expression
+here for the second term
+though there's something really interesting that happens
+when we look at d Sigma square by d mu
+and we simplify at one point
+if we assume that in a special case
+where mu is actually the average of xis as it is in this case
+then if we plug that in then actually
+the gradient vanishes and becomes exactly zero
+and that makes the entire second term cancel And so these
+if you just have a mathematical expression like this
+and you look at d Sigma square by d mu
+you would get some mathematical formula for how mu impacts
+Sigma square but if it is the special case that new is actually
+equal to the average
+as it is in the case of batch normalization
+that gradient will actually vanish and become zero
+So the whole term cancels
+and we just get a fairly straightforward expression
+here for dl by d mew okay
+and now we get to the craziest part
+which is deriving dl by dxi
+which is ultimately what we're after now
+let's count first of all how many numbers are there inside x
+as I mentioned there are 32 numbers
+there are 32 little x's
+and let's count the number of arrows
+emanating from each xI there's an arrow going to mu
+an arrow going to Sigma square
+And then there's an arrow going to x hat
+but this arrow here
+let's scrutinize that a little bit each xI hat is
+just a function of xI and all the other scalars
+So xI hat only depends on xI and none of the other axis And so
+therefore
+there are actually in this single arrow there are 32 arrows
+but those 32 arrows are going exactly parallel
+they don't interfere
+they're just going parallel between x and x hat
+you can look at it that way
+And so how many arrows are emanating from each xi
+there are three mu Sigma square and the associated x hat
+And so in back propagation we now need to apply the chain rule
+and we need to add up those three contributions
+So here's what that looks like if I just write that out
+we have we're going through
+we're chaining through mu Sigma square
+and through x hat
+and those three terms are just here now
+we already have three of these we have dl by d xI hat
+we have dl by d mu
+which we derive here
+and we have dl by d Sigma square
+which we derive here
+but we need three other terms here the this one
+this one and this one So I invite you to try to derive them
+it's not that complicated
+you're just looking at these expressions
+here and differentiating with respect to xi
+So give it a shot but here's the result
+or at least what I got yeah
+I'm just I'm just differentiating with respect to xi
+for all these expressions and honestly i
+don't think there's anything too tricky here
+it's basic calculus now
+it gets a little bit
+more tricky is we are now going to plug everything together
+So all of these terms multiplied with all of these terms
+and added up according to this formula
+and that gets a little bit hairy
+So what ends up happening is
+you get a large expression
+and the thing to be very careful with here
+of course is we are working with a dl by dxI for specific I here
+but when we are plugging in some of these terms
+like say this term here
+d l by d Sigma squared you see how d l by d Sigma squared
+I end up with an expression and I'm iterating over little
+i's here but I can't use I as the variable when I plug in here
+because this is a different I from this i
+this I here is just a placeholder
+a little like a local variable for a for loop in here
+So here when I plug that in you
+notice that I renamed the I to a j
+because I need to make sure that this j is not that
+this j is not this i
+this j is like like a little local iterator over 32 terms
+And so you have to be careful with that
+when you're plugging in the expressions from here to here
+you may have to rename i's into j's and you have to be
+very careful what is actually an I with respect to the l by d xi
+So some of these are j's
+some of these are i's
+And then we simplify this expression
+and I guess like the big thing to notice
+here is a bunch of terms just gonna come out to the front
+and you can refactor them
+there's a Sigma square plus Epsilon raised to power of negative
+3 over 2
+this Sigma square plus Epsilon
+can be actually separated out into three terms
+each of them
+are Sigma square plus Epsilon to the negative one over two
+So the three of them multiplied is equal to this
+And then those three terms can go different places
+because of the multiplication
+So one of them actually comes out to the front
+and will end up here outside
+one of them joins up with this term
+and one of them joins up with this other term
+And then when you simplify the expression
+you'll notice that some of these terms that are coming out
+are just the x I hats
+So you can simplify just by rewriting that
+and what we end up with at the end
+is a fairly simple mathematical expression over here
+that I cannot simplify further
+but basically you'll notice that it only uses the stuff we have
+and it derives the thing we need
+So we have dl by dy for all the eyes
+and those are used plenty of times here
+and also in addition
+what we're using
+is these xI hats and xj hats
+and they just come from the forward pass and otherwise
+this is a simple expression
+and it gives us dl by d xI for all the eyes
+and that's ultimately
+what we're interested in
+So that's the end of bash norm backward pass analogically
+let's now implement this final result okay
+So I implemented the expression into a single line of code here
+and you can see that the max diff is tiny
+So this is the correct implementation of this formula now
+i'll just basically tell you that getting this formula here
+from this mathematical expression was not trivial
+and there's a lot going on packed into this one formula
+and this is a whole exercise by itself
+because you have to consider the fact that this formula here
+is just for a single neuron
+and a batch of 32 examples
+but what I'm doing here is
+I'm actually we actually have 64 neurons
+And so this expression has to in parallel
+evaluate the batch from backward pass
+for all of those 64 neurons
+in parallel independently
+So this has to happen basically
+in every single column of the inputs here
+and in addition to that you see
+how there are a bunch of sums here
+and we need to make sure that
+when I do
+those sums that they broadcast correctly onto everything else
+that's here
+And so getting this expression is just like highly non trivial
+and I invite you to basically look through it
+and step through it
+and it's a whole exercise to make sure that this checks out
+but once all the shapes agree and once you convince yourself
+that it's correct
+you can also verify that pathos gets the exact same answer
+as well And so that
+gives you a lot of peace of mind
+that this mathematical formula is correctly implemented here
+and broadcast
+it correctly and replicated in parallel for all the 64 neurons
+inside this bastion layer okay and finally
+exercise number four
+asks you to put it all together and here
+we have a redefinition of the entire problem
+So you see that we read the slides in神经网络
+Scratch and everything
+And then here instead of calling last that backward
+we want to have the manual back propagation here
+as we derived it up above
+So go up
+copy paste all the chunks of code that we've already derived
+put them here
+and derive your own gradients
+And then optimize this neural net
+basically using your own gradients
+all the way to the calibration of the bash
+norm and the evaluation of the loss
+and I was able to achieve quite a good loss
+basically the same loss you would achieve before
+and that shouldn't be surprising
+because all we've done
+is we've really got into Lauthad backward
+and we've pulled out all the code and inserted it here
+but those gradients are identical and
+everything is identical
+and the results are identical
+it's just that we have full visibility on exactly
+what goes on under the hood of lauthad backward in this
+specific case okay
+and this is all of our code
+this is the full backward pass using
+basically
+the simplified backward pass for the cross entropy loss
+and the batch normalization
+So back propagating through cross entropy
+the second layer
+the 10h linearity
+the batch normalization through the first layer
+and through the embedding
+And so you see that this is only maybe what is this
+20 lines of code or something like that
+and that's what gives us gradients
+and now we can potentially erase lossy backward
+So the way I have the code set up
+is you should be able to run this entire cell
+once you fill this in
+and this will run for only a hundred iterations
+And then break and it breaks
+because it gives you an opportunity to check your gradients
+against PyTorch
+So here our gradients we see are not exactly equal
+they are approximately equal
+and the differences are tiny one in negative nine or so
+and I don't exactly know where they're coming from to be honest
+So once
+we have some confidence that
+the gradients are basically correct
+we can take out the gradient checking
+we can disable this braking statement
+And then we can basically disable lost the backward
+we don't need it anymore feels amazing to see that
+And then here
+when we are doing the update
+we're not going to use p grad this is the old way of by torch
+we don't have that anymore because we're not doing backward
+we are going to use this update
+where we you see that I'm iterating over
+I've arranged the grads to be in the same order
+as the parameters
+and I'm zipping them
+up the gradients and the parameters into p and grad
+And then here
+I'm going to step with just a grad that we derive manually
+So the last piece is that none of this
+now requires gradients from PyTorch And so one thing you can do
+here
+is you can do with torch no grad and offset this whole code
+block
+and really what you're saying
+is you're telling PyTorch that hey
+I'm not gonna call backward on any of this
+and this allows PyTorch to be a bit
+more efficient with all of it
+And then we should be able to just run this
+and it's running and you see that lost
+the backward is commented out
+and we're optimizing
+So we're going to leave this running and hopefully
+we get a good result okay
+So I allowed the neural net to finish optimization then here
+I calibrate the batchron parameters
+because I did not keep track of the running mean
+and variance in the training loop
+then here I ran the loss and you see
+that we actually obtained a pretty good loss
+very similar to what we've achieved before And then here
+I'm sampling from the model
+and we see some of the name like gibberish that we're sort of
+used to So basically the model worked
+and samples pretty
+decent results compared to what we were used to
+So everything is the same
+but of course
+the big deal is that we did not use lots of backward
+we did not use PyTorch autograd
+and we estimated our gradients ourselves by hand And so
+hopefully
+you're looking at this the backward pass of this neural net
+and you're thinking to yourself actually
+that's not too complicated
+each one of these layers is like three lines of code
+or something like that
+and most of it is fairly straightforward
+potentially
+with the notable exception of the batch normalization
+backward pass otherwise
+it's pretty good okay
+and that's everything I wanted to cover for this lecture so
+hopefully you found this interesting and what I liked about it
+honestly
+is that it gave us a very nice diversity of layers to back
+propagate through
+and I think it gives a pretty
+nice and comprehensive
+sense of how these backward passes are implemented
+and how they work and you'd be able to drive them yourself
+but of course
+in practice you probably don't want to
+and you want to use the hydrochondrocyte
+but hopefully
+you have some intuition about how gradients flow backwards
+through the neural net
+starting at the loss
+and how they flow through
+all the variables and all the intermediate results
+and if you understood
+a good chunk of it and if you have a sense of that
+then you can count yourself as one of these buff dojis
+on the left instead
+of the dojis on the right here now
+in the next lecture
+we're actually going to go to recur neural nets
+lsdms and all the other variants of arness
+and we're going to start to complicate the architecture
+and start to achieve better log likelihoods
+And so I'm really looking forward to that and i'll see you then
